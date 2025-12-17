@@ -6,13 +6,22 @@ const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
 /**
  * Transforms raw input into a structured recipe format following SOLVE principles.
+ * Refined for clear titles, grouped ingredients, and simple steps.
  */
 export const generateRecipeData = async (rawInput: string) => {
   try {
-    // Use gemini-3-flash-preview for structured text generation tasks.
     const response = await ai.models.generateContent({
       model: "gemini-3-flash-preview",
-      contents: `Transform this raw recipe input into a structured SOLVE format (Seasonal, Organic, Local, Vegetarian Eating). Ensure it sounds philosophical and high-end. Input: ${rawInput}`,
+      contents: `Transform this raw recipe input into a structured SOLVE format (Seasonal, Organic, Local, Vegetarian Eating).
+      
+      RULES:
+      1. TITLE: Must be short, clear, and simple (e.g., 'Roasted Carrots' instead of 'Autumn Earth Essence').
+      2. DESCRIPTION: Start with a short introductory phrase (max 10 words), followed by a clear description. If the initial description was very short, do not make it longer than needed. Keep it simple.
+      3. INGREDIENTS: Group ingredients into logical separate lists/categories (e.g., 'Main', 'Sauce', 'Pastry', 'Topping') if the recipe has distinct components.
+      4. INSTRUCTIONS: Provide simple, clear step-by-step instructions. 
+      5. TONE: Professional and high-end yet clear and accessible.
+      
+      Input: ${rawInput}`,
       config: {
         responseMimeType: "application/json",
         responseSchema: {
@@ -26,7 +35,14 @@ export const generateRecipeData = async (rawInput: string) => {
             },
             ingredients: {
               type: Type.ARRAY,
-              items: { type: Type.STRING }
+              items: { 
+                type: Type.OBJECT,
+                properties: {
+                  category: { type: Type.STRING },
+                  items: { type: Type.ARRAY, items: { type: Type.STRING } }
+                },
+                required: ['items']
+              }
             },
             instructions: {
               type: Type.ARRAY,
@@ -41,7 +57,6 @@ export const generateRecipeData = async (rawInput: string) => {
         }
       },
     });
-    // Access the generated text using the .text property.
     return JSON.parse(response.text || '{}');
   } catch (error) {
     console.error("Recipe data generation failed:", error);
@@ -50,17 +65,16 @@ export const generateRecipeData = async (rawInput: string) => {
 };
 
 /**
- * Generates an image for a recipe using the nano banana series model.
+ * Generates an image for a recipe using a prompt focused on appetizing, realistic gourmet food.
  */
 export const generateRecipeImage = async (title: string, description: string) => {
   try {
-    // Use gemini-2.5-flash-image for general image generation tasks.
     const response = await ai.models.generateContent({
       model: 'gemini-2.5-flash-image',
       contents: {
         parts: [
           {
-            text: `A professional, high-end photo-realistic food photography shot of a gourmet dish titled "${title}". Description: ${description}. Styling: minimalist, brutalist aesthetic, natural lighting, top-down perspective, editorial quality, neutral background.`,
+            text: `A professional, gourmet, and extremely appetizing photo-realistic food photography shot of the dish "${title}". The food should look delicious, "yummy", and beautifully plated. ${description}. Styling: warm natural lighting, high-end editorial quality, beautiful textures, macro or close-up depth of field, neutral elegant background. The dish should look fresh and ready to eat.`,
           },
         ],
       },
@@ -71,7 +85,6 @@ export const generateRecipeImage = async (title: string, description: string) =>
       },
     });
 
-    // Iterate through response parts to find the image data.
     if (response.candidates?.[0]?.content?.parts) {
       for (const part of response.candidates[0].content.parts) {
         if (part.inlineData) {
@@ -91,7 +104,6 @@ export const generateRecipeImage = async (title: string, description: string) =>
  */
 export const getSolveGuruResponse = async (userPrompt: string) => {
   try {
-    // Use gemini-3-flash-preview for conversational and philosophical tasks.
     const response = await ai.models.generateContent({
       model: "gemini-3-flash-preview",
       contents: userPrompt,
@@ -99,7 +111,6 @@ export const getSolveGuruResponse = async (userPrompt: string) => {
         systemInstruction: "You are the SOLVE Guru, a philosophical food intellectual. Your principles are Seasonal, Organic, Local, Vegetarian Eating (SOLVE). You speak in a minimalist, brutalist, and highly intellectual style. Your responses should be poetic yet firm about planetary health and conscious consumption. Use all caps for emphasis if needed, but keep it high-end and avoid over-explanation.",
       },
     });
-    // Extract text output directly from the response object.
     return response.text;
   } catch (error) {
     console.error("Guru response failed:", error);
